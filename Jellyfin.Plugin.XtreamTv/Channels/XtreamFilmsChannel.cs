@@ -55,7 +55,7 @@ public class XtreamFilmsChannel : IChannel, IRequiresMediaInfoCallback, IDisable
         {
             var config = Plugin.Instance?.Configuration;
             var connection = XtreamConnection.FromConfiguration(config);
-            return (connection?.CacheKey() ?? "none") + "|" + CategoryFilter.For(config, CategoryKind.Vod).Version() + "|v2";
+            return (connection?.CacheKey() ?? "none") + "|" + CategoryFilter.For(config, CategoryKind.Vod).Version() + FolderSplitter.Version(config);
         }
     }
 
@@ -106,7 +106,7 @@ public class XtreamFilmsChannel : IChannel, IRequiresMediaInfoCallback, IDisable
 
         var (categoryId, rest) = FolderSplitter.Parse(folderId[CategoryPrefix.Length..]);
         var films = await GetFilmsAsync(connection, categoryId, filter, cancellationToken).ConfigureAwait(false);
-        var split = FolderSplitter.Resolve(films, CategoryPrefix + categoryId, rest);
+        var split = FolderSplitter.Resolve(films, CategoryPrefix + categoryId, rest, config?.SplitBigCategories ?? true);
 
         if (split.Folders is not null)
         {

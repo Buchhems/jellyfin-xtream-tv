@@ -53,12 +53,28 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     /// <inheritdoc />
     public override void UpdateConfiguration(BasePluginConfiguration configuration)
     {
+        var layoutChanged = false;
+        if (configuration is PluginConfiguration updated)
+        {
+            var current = Configuration;
+            layoutChanged = updated.SplitBigCategories != current.SplitBigCategories;
+            updated.FolderLayoutRevision = current.FolderLayoutRevision + (layoutChanged ? 1 : 0);
+        }
+
         base.UpdateConfiguration(configuration);
 
         // New category choices: get the newly ticked ones ready in the background.
         try
         {
-            _taskManager.QueueIfNotRunning<PrepareFoldersTask>();
+            if (layoutChanged)
+            {
+                // A run that already started would carry on with the old layout.
+                _taskManager.CancelIfRunningAndQueue<PrepareFoldersTask>();
+            }
+            else
+            {
+                _taskManager.QueueIfNotRunning<PrepareFoldersTask>();
+            }
         }
         catch (InvalidOperationException)
         {

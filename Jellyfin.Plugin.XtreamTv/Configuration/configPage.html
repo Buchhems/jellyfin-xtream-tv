@@ -96,6 +96,13 @@
                         </div>
                         <div class="checkboxContainer checkboxContainer-withDescription">
                             <label class="emby-checkbox-label">
+                                <input id="SplitBigCategories" name="SplitBigCategories" type="checkbox" is="emby-checkbox" />
+                                <span>Split big film and series categories into A–Z folders</span>
+                            </label>
+                            <div class="fieldDescription checkboxFieldDescription">Categories with more than 80 items open as "Recently added" and A–Z folders, which keeps them quick to open. Turn this off to see everything in a category as one list. The first time a big category opens can then take several minutes, so it's best to keep background preparation on.</div>
+                        </div>
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label">
                                 <input id="LiveDirectPlay" name="LiveDirectPlay" type="checkbox" is="emby-checkbox" />
                                 <span>Fastest live TV start (direct play)</span>
                             </label>
@@ -226,6 +233,7 @@
                         page.querySelector('#Password').value = config.Password || '';
                         page.querySelector('#HideAdultContent').checked = config.HideAdultContent !== false;
                         page.querySelector('#PrepareInBackground').checked = config.PrepareInBackground !== false;
+                        page.querySelector('#SplitBigCategories').checked = config.SplitBigCategories !== false;
                         page.querySelector('#LiveDirectPlay').checked = config.LiveDirectPlay === true;
                         Dashboard.hideLoadingMsg();
                         loadCategories('live');
@@ -243,6 +251,7 @@
                         config.Password = page.querySelector('#Password').value.trim();
                         config.HideAdultContent = page.querySelector('#HideAdultContent').checked;
                         config.PrepareInBackground = page.querySelector('#PrepareInBackground').checked;
+                        config.SplitBigCategories = page.querySelector('#SplitBigCategories').checked;
                         config.LiveDirectPlay = page.querySelector('#LiveDirectPlay').checked;
                         if (lists.live) {
                             config.HiddenLiveCategories = lists.live.filter(function (c) { return c.hidden; }).map(function (c) { return c.id; });

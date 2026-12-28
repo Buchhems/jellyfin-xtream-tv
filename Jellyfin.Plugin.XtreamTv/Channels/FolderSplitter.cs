@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using Jellyfin.Plugin.XtreamTv.Configuration;
 using MediaBrowser.Controller.Channels;
 using MediaBrowser.Model.Channels;
 
@@ -55,8 +56,9 @@ public static class FolderSplitter
     /// <param name="all">Everything in the category, in the provider's order.</param>
     /// <param name="baseId">The category folder id, e.g. "vodcat_12".</param>
     /// <param name="rest">What follows the base id in the requested folder id ("" for the category itself).</param>
+    /// <param name="splitBig">Whether big categories are split; when false the category itself is always one list.</param>
     /// <returns>The folders or entries to show.</returns>
-    public static SplitResult<T> Resolve<T>(IReadOnlyList<SplitEntry<T>> all, string baseId, string rest)
+    public static SplitResult<T> Resolve<T>(IReadOnlyList<SplitEntry<T>> all, string baseId, string rest, bool splitBig)
     {
         if (rest == RecentSuffix)
         {
@@ -92,7 +94,7 @@ public static class FolderSplitter
             return new SplitResult<T>(ranges, null);
         }
 
-        if (all.Count <= SplitAbove)
+        if (!splitBig || all.Count <= SplitAbove)
         {
             return new SplitResult<T>(null, all);
         }
@@ -114,6 +116,21 @@ public static class FolderSplitter
     }
 
     /// <summary>
+    /// Gets the part of the channels' data versions that covers the folder layout.
+    /// </summary>
+    /// <remarks>
+    /// Jellyfin trusts a folder it cached under the same version in the last few hours and doesn't rebuild it.
+    /// The revision makes every switch a new version, so switching back and forth works straight away.
+    /// </remarks>
+    /// <param name="config">The plugin settings.</param>
+    /// <returns>The version suffix.</returns>
+    public static string Version(PluginConfiguration? config)
+    {
+        var revision = config?.FolderLayoutRevision ?? 0;
+        return revision == 0 ? "|v2" : "|v2-" + revision.ToString(CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
     /// Splits a folder id into its category id and the rest.
     /// </summary>
     /// <param name="idAfterPrefix">The folder id without its prefix, e.g. "12~az~S".</param>
@@ -122,6 +139,17 @@ public static class FolderSplitter
     {
         var at = idAfterPrefix.IndexOf('~', StringComparison.Ordinal);
         return at >= 0 ? (idAfterPrefix[..at], idAfterPrefix[at..]) : (idAfterPrefix, string.Empty);
+    }
+
+    /// <summary>
+    /// Checks whether a folder is one of the "Recently added", letter or range folders made here.
+    /// </summary>
+    /// <param name="folderId">The folder's id.</param>
+    /// <returns>True for a folder made by splitting a category.</returns>
+    public static bool IsSplitFolder(string? folderId)
+    {
+        return folderId is not null
+            && (folderId.EndsWith(RecentSuffix, StringComparison.Ordinal) || folderId.Contains(LetterSuffix, StringComparison.Ordinal));
     }
 
     /// <summary>

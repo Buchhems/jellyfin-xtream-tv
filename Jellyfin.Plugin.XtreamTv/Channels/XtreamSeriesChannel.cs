@@ -60,7 +60,7 @@ public class XtreamSeriesChannel : IChannel, IRequiresMediaInfoCallback, IDisabl
         {
             var config = Plugin.Instance?.Configuration;
             var connection = XtreamConnection.FromConfiguration(config);
-            return (connection?.CacheKey() ?? "none") + "|" + CategoryFilter.For(config, CategoryKind.Series).Version() + "|v2";
+            return (connection?.CacheKey() ?? "none") + "|" + CategoryFilter.For(config, CategoryKind.Series).Version() + FolderSplitter.Version(config);
         }
     }
 
@@ -108,7 +108,7 @@ public class XtreamSeriesChannel : IChannel, IRequiresMediaInfoCallback, IDisabl
         {
             var (categoryId, rest) = FolderSplitter.Parse(folderId[CategoryPrefix.Length..]);
             var series = await GetSeriesListAsync(connection, categoryId, filter, cancellationToken).ConfigureAwait(false);
-            var split = FolderSplitter.Resolve(series, CategoryPrefix + categoryId, rest);
+            var split = FolderSplitter.Resolve(series, CategoryPrefix + categoryId, rest, config?.SplitBigCategories ?? true);
             if (split.Folders is not null)
             {
                 return Result(split.Folders);

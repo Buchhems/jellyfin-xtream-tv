@@ -51,6 +51,17 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool PrepareInBackground { get; set; } = true;
 
     /// <summary>
+    /// Gets or sets a value indicating whether big film and series categories are split into
+    /// "Recently added" and A–Z folders. When off, a category always opens as one list.
+    /// </summary>
+    public bool SplitBigCategories { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets a number that goes up each time <see cref="SplitBigCategories"/> changes. Not shown in the settings.
+    /// </summary>
+    public int FolderLayoutRevision { get; set; }
+
+    /// <summary>
     /// Gets or sets a value indicating whether live channels are sent straight to the TV (fastest start)
     /// rather than repackaged by Jellyfin (keeps sound in sync on TVs that drift).
     /// </summary>

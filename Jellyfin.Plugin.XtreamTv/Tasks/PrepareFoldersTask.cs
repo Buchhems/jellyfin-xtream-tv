@@ -72,7 +72,16 @@ public class PrepareFoldersTask : IScheduledTask
     public async Task ExecuteAsync(IProgress<double> progress, CancellationToken cancellationToken)
     {
         var config = Plugin.Instance?.Configuration;
-        if (config is null || !config.PrepareInBackground || XtreamConnection.FromConfiguration(config) is null)
+        if (config is null || XtreamConnection.FromConfiguration(config) is null)
+        {
+            progress.Report(100);
+            return;
+        }
+
+        await FinishLayoutChangeAsync(XtreamFilmsChannel.ChannelName, config.SplitBigCategories, cancellationToken).ConfigureAwait(false);
+        await FinishLayoutChangeAsync(XtreamSeriesChannel.ChannelName, config.SplitBigCategories, cancellationToken).ConfigureAwait(false);
+
+        if (!config.PrepareInBackground)
         {
             progress.Report(100);
             return;
@@ -89,6 +98,64 @@ public class PrepareFoldersTask : IScheduledTask
 
         _logger.LogInformation("Xtream TV: background preparation finished, {Count} folders opened", budget.FoldersOpened);
         progress.Report(100);
+    }
+
+    /// <summary>
+    /// Removes what the other folder layout left behind in categories that were opened before.
+    /// </summary>
+    /// <remarks>
+    /// When a category's contents change, Jellyfin only removes old entries from the page it was asked for
+    /// (the first 100 in the web client). After switching between A–Z folders and one list, the rest would
+    /// stay, mixed with the new ones.
+    /// </remarks>
+    private async Task FinishLayoutChangeAsync(string channelName, bool splitBig, CancellationToken cancellationToken)
+    {
+        var channelId = _libraryManager.GetNewItemId("Channel " + channelName, typeof(Channel));
+        foreach (var category in _libraryManager.GetItemList(new InternalItemsQuery { ParentId = channelId }).OfType<Folder>())
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var before = _libraryManager.GetItemList(new InternalItemsQuery { ParentId = category.Id });
+            var splitFolders = before.Count(i => FolderSplitter.IsSplitFolder(i.ExternalId));
+            var titles = before.Count - splitFolders;
+            var alreadyRight = splitBig
+                ? titles == 0 || (splitFolders == 0 && titles <= FolderSplitter.SplitAbove)
+                : splitFolders == 0;
+            if (alreadyRight)
+            {
+                continue;
+            }
+
+            // Open it without a page limit first, so Jellyfin knows the new contents.
+            var now = await OpenAsync(channelId, category.Id, cancellationToken).ConfigureAwait(false);
+            var isSplit = now.Any(i => FolderSplitter.IsSplitFolder(i.ExternalId));
+            if (splitBig && !isSplit)
+            {
+                continue;
+            }
+
+            var leftovers = now.Where(i => FolderSplitter.IsSplitFolder(i.ExternalId) != splitBig).ToList();
+            if (leftovers.Count == now.Count)
+            {
+                // Nothing new arrived, for example because the provider didn't answer. Keep what's there.
+                continue;
+            }
+
+            foreach (var leftover in leftovers)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                _libraryManager.DeleteItem(
+                    leftover,
+                    new DeleteOptions { DeleteFileLocation = false, DeleteFromExternalProvider = false },
+                    category,
+                    false);
+            }
+
+            if (leftovers.Count > 0)
+            {
+                _logger.LogInformation("Xtream TV: removed {Count} entries of the old folder layout from {Category}", leftovers.Count, category.Name);
+            }
+        }
     }
 
     private async Task PrepareAsync(string channelName, int maxCategories, bool openRecent, Budget budget, IProgress<double> progress, CancellationToken cancellationToken)
